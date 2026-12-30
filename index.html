@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MJIIT Review Workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f2f2;color:#191919;font:16px/1.5 system-ui,Arial,sans-serif}header{background:#202020;color:white;padding:16px 26px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:21px;font-weight:700}.sub,small{font-size:14px}.sub{color:#ddd}main{max-width:1200px;margin:auto;padding:24px}.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px}.panel,aside,.card{background:white;border:1px solid #bdbdbd;border-radius:7px;padding:20px}.card{margin:12px 0;padding:15px}.login{max-width:620px;margin:20px auto}h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:18px 0 8px}h3{font-size:17px;margin:0 0 6px}p{margin:0 0 12px}.muted,small{color:#505050}.eyebrow{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#505050;margin-bottom:8px}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #555;border-radius:5px;padding:9px 13px;background:white;color:#191919;font-weight:600}button.primary{background:#222;color:white;border-color:#222}button:hover{box-shadow:inset 0 0 0 1px #555}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #111;outline-offset:3px}header button:focus-visible{outline-color:white}label{display:block;font-weight:650;margin:12px 0 4px}input,select,textarea{width:100%;border:1px solid #777;border-radius:5px;padding:9px;background:white;color:#191919}textarea{min-height:95px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.nav{display:block;width:100%;text-align:left;margin:5px 0;border-color:transparent}.nav[aria-current=page]{background:#e5e5e5;border-color:#888}.notice{border:1px solid #777;border-left:5px solid #222;padding:12px;background:#f4f4f4;margin:12px 0}.error{background:white;border:2px solid #222}.tag{font-size:13px;border:1px solid #777;background:#eee;border-radius:4px;padding:2px 7px;display:inline-block}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #ccc}th{background:#eee}td button{font-size:14px;padding:6px 9px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}.stat{background:#eee;border:1px solid #bbb;padding:10px;border-radius:5px}.stat b{display:block;font-size:22px}.foot{max-width:1200px;margin:0 auto;padding:0 24px 20px;font-size:13px;color:#505050}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:white;padding:8px;z-index:4}.inline{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.inline>*{flex:1;min-width:120px}a{color:inherit}.check{width:auto} @media(max-width:760px){main{padding:12px}.layout{grid-template-columns:1fr}aside,.panel{padding:13px}.nav{display:inline-block;width:auto}.stats{gap:4px}}
+</style></head><body><a class="skip" href="#content">Skip to content</a>
+<header><div><div class="brand">MJIIT Review Workspace</div><div class="sub">SECV2113 interaction prototype</div></div><div id="session"></div></header>
+<main id="content" tabindex="-1"></main><div id="references" style="max-width:1200px;margin:0 auto;padding:0 24px"></div><div class="foot">Demonstration only. Accounts, permissions and file handling are simulated in this browser. Do not enter real passwords or confidential papers.</div>
+<script>
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const seed=()=>({
+ users:[
+ {email:'chair@demo.test',name:'Demo Chair',chairs:['E1'],reviewer:[]},
+ {email:'chair2@demo.test',name:'Second Chair',chairs:['E2'],reviewer:[]},
+ {email:'author@demo.test',name:'Author One',chairs:[],reviewer:[]},
+ {email:'author2@demo.test',name:'Author Two',chairs:[],reviewer:[]},
+ {email:'reviewer@demo.test',name:'Reviewer One',chairs:[],reviewer:['E1']},
+ {email:'reviewer2@demo.test',name:'Reviewer Two',chairs:[],reviewer:[]}
+ ],
+ events:[{id:'E1',name:'Sample Research Symposium',due:'2027-01-20',reviewDue:'2027-02-05',open:true,reviewEnabled:true,types:['Abstract','Full paper']},{id:'E2',name:'Sample Innovation Forum',due:'2027-01-25',reviewDue:'2027-02-10',open:true,reviewEnabled:true,types:['Abstract','Full paper','Assignment']}],
+ papers:[{id:'P101',event:'E1',owner:'author@demo.test',title:'Accessible Campus Maps',type:'Abstract',text:'A study of step-free campus routes.',file:'',reviewer:'reviewer@demo.test',status:'Assigned',draft:'',review:'',decision:''},{id:'P102',event:'E1',owner:'author2@demo.test',title:'Sensor Network Design',type:'Full paper',text:'A study of campus sensors.',file:'sample.pdf',reviewer:'',status:'Received',draft:'',review:'',decision:''},{id:'P103',event:'E2',owner:'author2@demo.test',title:'Energy Forecasting Study',type:'Abstract',text:'A study of energy forecasts.',file:'',reviewer:'',status:'Received',draft:'',review:'',decision:''}],
+ invites:[],drafts:[],draftNext:0,next:104
+});
+let db=seed(),user=null,role='',eventId='E1',view='login',selected='',message='',failure=false,authorDraft={},reviewDraft={};
+const root=document.getElementById('content'),session=document.getElementById('session');
+const byEmail=e=>db.users.find(u=>u.email===e.toLowerCase().trim());
+const event=id=>db.events.find(e=>e.id===id);
+const paper=id=>db.papers.find(p=>p.id===id);
+const isChair=()=>!!user&&role==='Chair'&&user.chairs.includes(eventId);
+const isReviewer=()=>!!user&&role==='Reviewer'&&user.reviewer.includes(eventId);
+const isOwner=p=>!!user&&p.owner===user.email;
+const mine=()=>db.papers.filter(p=>isOwner(p));
+const assigned=()=>db.papers.filter(p=>isReviewer()&&p.event===eventId&&p.reviewer===user.email);
+const scoped=()=>db.papers.filter(p=>isChair()&&p.event===eventId);
+const get=id=>document.getElementById(id);
+const val=id=>get(id)?.value||'';
+const btn=(t,fn,primary=false)=>'<button class="'+(primary?'primary':'')+'" onclick="'+fn+'">'+t+'</button>';
+const act=(...b)=>'<div class="actions">'+b.join('')+'</div>';
+const note=()=>message?'<div class="notice '+(failure?'error':'')+'" role="'+(failure?'alert':'status')+'">'+esc(message)+'</div>':'';
+function tell(t,bad=false){message=t;failure=bad}
+function go(v,id=''){if(user&&view==='new'&&role==='Author'&&v!=='new')captureAuthor();view=v;selected=id;message='';failure=false;render(true)}
+function heading(k,t,desc=''){return '<div class="eyebrow">'+esc(k)+'</div><h1>'+esc(t)+'</h1>'+(desc?'<p class="muted">'+esc(desc)+'</p>':'')+note()}
+function field(id,label,type='text',value='',extra=''){return '<label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+extra+'>'}
+function select(id,label,items,selectedValue='',change=''){return '<label for="'+id+'">'+label+'</label><select id="'+id+'" '+(change?'onchange="'+change+'"':'')+'>'+items.map(([v,t])=>'<option value="'+esc(v)+'" '+(v===selectedValue?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'}
+function login(){
+ return '<section class="panel login">'+heading('Prototype access',view==='register'?'Create an account':'Sign in','Use a demo identity to explore the workspace. Registration creates an author account; reviewer and chair access are granted separately.')+
+ (view==='register'?field('name','Display name'):'')+field('email','Email','email')+field('pass','Demo password','password')+
+ '<p class="muted"><small>Use the shared demo password: demo123. Do not use a real password.</small></p>'+
+ (view==='register'?act(btn('Create demo account','register()',true),btn('Back to sign in',"go('login')")):act(btn('Sign in','signIn()',true),btn('Create account',"go('register')")))+
+ (view==='login'?'<h2>Demo accounts</h2><p class="muted">Choose an account to fill the sign in fields.</p>'+act(...[['chair@demo.test','Chair'],['reviewer@demo.test','Reviewer'],['reviewer2@demo.test','New reviewer'],['author@demo.test','Author'],['author2@demo.test','Other author'],['chair2@demo.test','Other chair']].map(([e,n])=>btn(n,"fillDemo('"+e+"')"))):'')+'</section>';
+}
+function fillDemo(e){tell('Demo account selected. Select Sign in to continue.');render(false);get('email').value=e;get('pass').value='demo123'}
+function signIn(){let e=val('email').trim().toLowerCase(),u=byEmail(e);if(!u||val('pass')!=='demo123'){tell('Check the demo email and password.',true);render(false);get('email').value=e;return}user=u;role=u.chairs.length?'Chair':u.reviewer.length?'Reviewer':'Author';eventId=(u.chairs[0]||u.reviewer[0]||'E1');go('home')}
+function register(){let e=val('email').trim().toLowerCase(),n=val('name').trim();if(!n||!/^\S+@\S+\.\S+$/.test(e)||val('pass')!=='demo123'||byEmail(e)){tell('Enter a name, a new valid email and the demo password.',true);render(false);return}db.users.push({email:e,name:n,chairs:[],reviewer:[]});user=byEmail(e);role='Author';go('home')}
+function signOut(){user=null;role='';authorDraft={};reviewDraft={};go('login')}
+function changeRole(r){if(!user)return;if(view==='new'&&role==='Author')captureAuthor();if(r==='Chair'&&!user.chairs.length||r==='Reviewer'&&!user.reviewer.length)return;role=r;eventId=(r==='Chair'?user.chairs[0]:r==='Reviewer'?user.reviewer[0]:'E1');go('home')}
+function changeEvent(){eventId=val('scope');go('home')}
+function table(headers,rows){return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function badge(t){return '<span class="tag">'+esc(t)+'</span>'}
+function paperTable(list,mode){return list.length?table(['Submission','Stage','Action'],list.map(p=>[
+ '<b>'+esc(p.id)+'</b><br>'+esc(p.title)+(mode==='author'?'<br><small>'+esc(event(p.event).name)+'</small>':''),
+ badge(mode==='author'?(p.released?'Decision released':'In process'):p.status), mode==='chair'?btn('Open',"go('chairPaper','"+p.id+"')"):mode==='reviewer'?btn('Open',"go('reviewPaper','"+p.id+"')"):btn('View receipt',"go('authorReceipt','"+p.id+"')")
+ ])):'<p>No records to display.</p>'}
+function invitationList(){let inv=db.invites.filter(i=>i.email===user.email&&i.status==='Pending');return '<h2>Pending invitations</h2>'+(inv.length?inv.map(i=>'<div class="card"><b>'+esc(event(i.event).name)+'</b><p>Accepting grants the reviewer role for this event, not a paper assignment.</p>'+act(btn('Accept role',"respondInvite('"+i.id+"',true)",true),btn('Decline',"respondInvite('"+i.id+"',false)"))+'</div>').join(''):'<p>No pending invitations.</p>')}
+function reviewers(){
+ if(!isChair())return '';
+ let u=db.users.filter(u=>u.reviewer.includes(eventId)),inv=db.invites.filter(i=>i.event===eventId);
+ return heading('Chair workspace','Manage reviewers','Invite a person to the event, then assign papers after the reviewer role is active.')+
+ field('inviteEmail','Reviewer email','email')+act(btn('Record invitation','inviteReviewer()',true))+
+ '<p class="muted"><small>Demo invitations appear in the invited account. No email is sent. An unregistered person can create an account using the same email.</small></p><h2>Add a registered reviewer</h2>'+
+ field('directEmail','Registered account email','email')+'<label><input class="check" id="consent" type="checkbox"> The person has agreed to review for this event</label>'+act(btn('Grant reviewer role','addReviewer()'))+
+ '<h2>Active reviewers</h2>'+
+ (u.length?table(['Name','Email'],u.map(x=>[esc(x.name),esc(x.email)])):'<p>No active reviewers.</p>')+
+ '<h2>Invitation history</h2>'+(inv.length?table(['Email','Status'],inv.map(i=>[esc(i.email),badge(i.status)])):'<p>No invitations recorded.</p>');
+}
+function inviteReviewer(){if(!isChair())return;let e=val('inviteEmail').trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)||byEmail(e)?.reviewer.includes(eventId)||db.invites.some(i=>i.email===e&&i.event===eventId&&i.status==='Pending')){tell('Enter a valid email without an active role or pending invitation.',true);render(false);return}db.invites.push({id:'I'+(db.invites.length+1),email:e,event:eventId,status:'Pending'});tell('Invitation recorded for '+e+'.');render(false)}
+function addReviewer(){if(!isChair())return;let e=val('directEmail').trim().toLowerCase(),u=byEmail(e);if(!u||u.reviewer.includes(eventId)||!get('consent').checked){tell('Select a registered account without this role and confirm their agreement.',true);render(false);return}u.reviewer.push(eventId);db.invites.filter(i=>i.email===e&&i.event===eventId&&i.status==='Pending').forEach(i=>i.status='Accepted');tell('Reviewer role granted for this event. Assign papers separately.');render(false)}
+function respondInvite(id,yes){let i=db.invites.find(i=>i.id===id&&i.email===user?.email&&i.status==='Pending');if(!i)return;i.status=yes?'Accepted':'Declined';if(yes&&!user.reviewer.includes(i.event)){user.reviewer.push(i.event);role='Reviewer';eventId=i.event}tell(yes?'Reviewer role accepted.':'Invitation declined.');view='home';render(true)}
+function newEvent(){
+ if(!isChair())return '';
+ return heading('Chair workspace','Create an event','Create a sample event under your chair account.')+
+ field('newname','Event name')+field('newdue','Submission deadline','date')+field('newreview','Review deadline','date')+
+ '<label>Permitted submission types</label><p><label><input class="check" id="tAbstract" type="checkbox" checked> Abstract</label><label><input class="check" id="tPaper" type="checkbox" checked> Full paper</label><label><input class="check" id="tAssignment" type="checkbox"> Assignment</label></p>'+
+ act(btn('Create event','createEvent()',true),btn('Cancel',"go('home')"));
+}
+function createEvent(){
+ if(!isChair())return;
+ let name=val('newname').trim(),due=val('newdue'),rdue=val('newreview'),types=[['tAbstract','Abstract'],['tPaper','Full paper'],['tAssignment','Assignment']].filter(([id])=>get(id).checked).map(([,t])=>t);
+ if(!name||!due||!rdue||rdue<due||!types.length){tell('Enter a name, valid dates and at least one submission type.',true);render(false);return}
+ let id='E'+(db.events.length+1);db.events.push({id,name,due,reviewDue:rdue,open:true,reviewEnabled:false,types});user.chairs.push(id);eventId=id;view='home';selected='';tell('Event created. Review access is disabled until you enable it in Event settings.');render(true)
+}
+function settings(){if(!isChair())return '';let e=event(eventId);return heading('Chair workspace','Event settings','Change the sample event submission window and review deadline.')+field('ename','Event name','text',e.name)+field('edue','Submission deadline','date',e.due)+field('rdue','Review deadline','date',e.reviewDue)+select('open','Submission access',[['open','Open'],['closed','Closed']],e.open?'open':'closed')+select('reviewopen','Review access',[['yes','Enabled'],['no','Disabled']],e.reviewEnabled?'yes':'no')+act(btn('Save settings','saveSettings()',true))}
+function saveSettings(){if(!isChair())return;let e=event(eventId);if(!val('ename').trim()||!val('edue')||!val('rdue')||val('rdue')<val('edue')){tell('Enter a name and valid dates. Review must end on or after the submission deadline.',true);render(false);return}Object.assign(e,{name:val('ename').trim(),due:val('edue'),reviewDue:val('rdue'),open:val('open')==='open',reviewEnabled:val('reviewopen')==='yes'});tell('Event settings saved.');render(false)}
+function captureAuthor(){let d=authorDraft;if(get('aevent'))d.event=val('aevent');if(get('atype'))d.type=val('atype');if(get('atitle'))d.title=val('atitle');if(get('atext'))d.text=val('atext')}
+function fileChange(){authorDraft.file=get('afile').files[0]?.name||''}
+function authorEventChange(){captureAuthor();authorDraft.type='';authorDraft.file='';render(false)}
+function assignReviewer(){let p=paper(selected),e=val('candidate'),u=byEmail(e);if(!isChair())return;if(!p||p.event!==eventId||!u||!u.reviewer.includes(eventId)||e===p.owner||(p.conflicts||[]).includes(e)||['Reviewed','Decided'].includes(p.status)){tell('Select an eligible reviewer for this event.',true);render(false);return}p.reviewer=e;p.status='Invited';p.draft='';p.recommend='';p.privateNote='';p.confidence='';tell('Paper invitation recorded. The reviewer can accept or decline when review access is enabled.');render(true)}
+function saveDecision(){if(!isChair())return;let p=paper(selected),d=val('decision');if(!p||p.event!==eventId||p.status!=='Reviewed'||!d){tell('Choose a decision for a reviewed paper.',true);render(false);return}p.decision=d;p.status='Decided';tell('Decision recorded.');render(true)}
+function declineAssignment(){let p=paper(selected);if(!isReviewer()||!p||p.event!==eventId||p.reviewer!==user.email||p.status!=='Assigned')return;p.status='Declined';p.reviewer='';p.draft='';reviewDraft={};go('home');tell('Assignment declined. The chair can select another reviewer.');render(false)}
+function reviewReceipt(){let p=paper(selected);if(!isReviewer()||!p||p.event!==eventId||p.reviewer!==user.email||!['Reviewed','Decided'].includes(p.status))return '';return heading('Reviewer workspace','Review receipt')+'<div class="notice">Review received for '+esc(p.id)+' · '+esc(p.title)+'</div>'+act(btn('My assignments',"go('home')"))}
+function respondAssignment(yes){let p=paper(selected);if(!isReviewer()||!event(eventId).reviewEnabled||!p||p.event!==eventId||p.reviewer!==user.email||p.status!=='Invited')return;p.status=yes?'Assigned':'Declined';if(!yes)p.reviewer='';go('home');tell(yes?'Assignment accepted.':'Assignment declined. The chair can select another reviewer.');render(false)}
+// Role consoles: each list is filtered to the current account.
+function authorDrafts(){return (db.drafts||[]).filter(d=>d.owner===user.email)}
+function ownPapers(){return mine().filter(p=>p.status!=='Withdrawn')}
+function pendingRoles(){return db.invites.filter(i=>i.email===user.email&&i.status==='Pending')}
+function nav(){
+ const links=role==='Chair'?[['home','Chair overview'],['reviewers','Manage reviewers'],['papers','Submissions'],['settings','Event settings'],['newEvent','Create event']]:
+ role==='Reviewer'?[['home','Overview'],['reviewInvites','Paper invitations'],['reviewWork','My reviews'],['reviewHistory','Completed reviews'],['invitations','Event invitations'],['reviewProfile','My expertise']]:
+ [['home','Overview'],['browse','Browse events'],['authorPapers','My submissions'],['authorDraftList','Drafts'],['authorResults','Decisions & feedback'],['invitations','Reviewer invitations']];
+ const count=v=>role==='Author'?(v==='authorDraftList'?authorDrafts().length:v==='authorResults'?ownPapers().filter(p=>p.released).length:v==='invitations'?pendingRoles().length:0):
+ role==='Reviewer'?(v==='reviewInvites'?assigned().filter(p=>p.status==='Invited').length:v==='reviewWork'?assigned().filter(p=>p.status==='Assigned').length:v==='reviewHistory'?assigned().filter(p=>['Reviewed','Decided'].includes(p.status)).length:v==='invitations'?pendingRoles().length:0):0;
+ return '<aside><div class="eyebrow">'+esc(role)+' workspace</div><nav aria-label="Workspace navigation">'+links.map(([v,t])=>'<button class="nav" '+(view===v?'aria-current="page"':'')+' onclick="go(\''+v+'\')">'+t+(count(v)?' <span class="tag">'+count(v)+'</span>':'')+'</button>').join('')+'</nav>'+
+ (role!=='Author'?select('scope','Current event',(role==='Chair'?user.chairs:user.reviewer).map(id=>[id,event(id).name]),eventId,'changeEvent()'):'')+
+ '<hr><small>Signed in as '+esc(user.email)+'</small></aside>';
+}
+function home(){
+ if(role==='Author'){
+ let a=ownPapers(),d=authorDrafts();
+ return heading('Author workspace','Author overview','Manage your own submissions across events.')+
+ '<div class="stats">'+[['Submissions',a.length],['Drafts',d.length],['Released decisions',a.filter(p=>p.released).length]].map(([t,n])=>'<div class="stat"><b>'+n+'</b>'+t+'</div>').join('')+'</div>'+
+ act(btn('Browse events',"go('browse')",true),btn('My submissions',"go('authorPapers')"))+
+ '<h2>Recent submissions</h2>'+authorTable(a.slice(-4).reverse());
+ }
+ if(role==='Reviewer'){
+ let a=event(eventId).reviewEnabled?assigned():[],inv=a.filter(p=>p.status==='Invited').length,work=a.filter(p=>p.status==='Assigned').length,done=a.filter(p=>['Reviewed','Decided'].includes(p.status)).length;
+ return heading('Reviewer workspace','Reviewer overview',event(eventId).name+' · Review due '+event(eventId).reviewDue+' (MYT, UTC+08:00)')+
+ '<div class="stats">'+[['Paper invitations',inv],['To review',work],['Completed',done]].map(([t,n])=>'<div class="stat"><b>'+n+'</b>'+t+'</div>').join('')+'</div>'+
+ (!event(eventId).reviewEnabled?'<div class="notice">Review access is currently disabled by the chair.</div>':'')+
+ act(btn('Paper invitations',"go('reviewInvites')",true),btn('My reviews',"go('reviewWork')"),btn('Completed reviews',"go('reviewHistory')"))+
+ '<h2>Next actions</h2>'+reviewList(a.filter(p=>['Invited','Assigned'].includes(p.status)))+
+ (pendingRoles().length?'<h2>Event invitations</h2>'+invitationList():'');
+ }
+ let a=scoped(),count=s=>a.filter(p=>p.status===s).length;
+ return heading('Chair workspace','Event overview',event(eventId).name)+
+ '<div class="stats">'+[['Received',count('Received')],['Assigned',count('Assigned')],['Reviewed',count('Reviewed')]].map(([t,n])=>'<div class="stat"><b>'+n+'</b>'+t+'</div>').join('')+'</div>'+
+ '<h2>Submissions</h2>'+paperTable(a,'chair')+act(btn('Manage reviewers',"go('reviewers')",true),btn('Event settings',"go('settings')"),btn('Create event',"go('newEvent')"));
+}
+function reviewList(a){
+ return a.length?table(['Paper','Status','Next action'],a.map(p=>[
+ '<b>'+esc(p.id)+'</b><br>'+esc(p.title),badge(p.status)+(p.status==='Assigned'&&p.draft?'<br><small>Draft saved</small>':''),
+ btn(p.status==='Invited'?'View invitation':p.status==='Assigned'?'Open review':'View review',"go('reviewPaper','"+p.id+"')")
+ ])):'<p>No papers in this view.</p>';
+}
+function saveReview(submit){
+ let p=paper(selected);if(!isReviewer()||!event(eventId).reviewEnabled||!p||p.event!==eventId||p.reviewer!==user.email||p.status!=='Assigned')return;
+ let c=val('comments'),r=val('recommend'),confidence=val('confidence'),privateNote=val('privateNote');
+ p.draft=c;p.recommend=r;p.confidence=confidence;p.privateNote=privateNote;
+ if(submit&&(!c.trim()||!r||!confidence)){tell('Draft saved. Choose a recommendation and confidence level and enter comments before submitting.',true);render(false);return}
+ if(submit&&get('simulateFailure')?.checked){tell('Simulated connection failure: review not submitted. Your draft is saved. Check it and submit again.',true);render(false);return}
+ if(submit){p.review=r+' · Confidence: '+confidence+'\n'+c;p.status='Reviewed';reviewDraft={};go('reviewReceipt',p.id);return}
+ tell('Draft saved privately in this demo session.');render(false);
+}
+function reviewSection(){
+ if(!isReviewer())return '';
+ let titles={reviewInvites:'Paper invitations',reviewWork:'My reviews',reviewHistory:'Completed reviews'};
+ let filters={reviewInvites:['Invited'],reviewWork:['Assigned'],reviewHistory:['Reviewed','Decided']};
+ let desc={reviewInvites:'Accept or decline a paper before reviewing it.',reviewWork:'Open an accepted assignment or continue a saved draft.',reviewHistory:'Read your submitted reviews and their recorded status.'};
+ return heading('Reviewer workspace',titles[view],desc[view])+(!event(eventId).reviewEnabled?'<div class="notice">Review access is disabled for this event. Contact the chair.</div>':'')+
+ reviewList(event(eventId).reviewEnabled?assigned().filter(p=>filters[view].includes(p.status)):[]);
+}
+function reviewProfile(){
+ if(!isReviewer())return '';
+ return heading('Reviewer workspace','My expertise','Describe your subject areas to help the chair choose suitable assignments.')+
+ field('expertise','Subject areas (comma separated)','text',user.expertise||'')+
+ select('availability','Availability',[['Available','Available'],['Limited','Limited'],['Unavailable','Unavailable']],user.availability||'Available')+
+ act(btn('Save profile','saveProfile()',true));
+}
+function saveProfile(){if(!isReviewer())return;user.expertise=val('expertise').trim();user.availability=val('availability');tell('Reviewer profile saved in this demo.');render(false)}
+function browseEvents(){
+ return heading('Author workspace','Browse events','Choose an event to see its submission types and deadline.')+
+ db.events.map(e=>'<div class="card"><h2>'+esc(e.name)+'</h2><p>Submission deadline: '+esc(e.due)+' (MYT, UTC+08:00) · '+badge(e.open?'Open':'Closed')+'</p><p>Types: '+esc(e.types.join(', '))+'</p>'+
+ act(btn('Event details',"go('eventDetail','"+e.id+"')"),...(e.open?[btn('Start submission',"startAuthor('"+e.id+"')",true)]:[]))+'</div>').join('');
+}
+function eventDetail(){
+ let e=event(selected);if(role!=='Author'||!e)return '';
+ return heading('Event details',e.name)+ '<div class="card"><p>Submission deadline: '+esc(e.due)+' (MYT, UTC+08:00)</p><p>Permitted types: '+esc(e.types.join(', '))+'</p><p>Submissions: '+badge(e.open?'Open':'Closed')+'</p></div>'+
+ act(...(e.open?[btn('Start submission',"startAuthor('"+e.id+"')",true)]:[]),btn('Back to events',"go('browse')"));
+}
+function authorSection(){
+ if(role!=='Author')return '';
+ if(view==='authorPapers')return heading('Author workspace','My submissions','Only your own submissions are shown.')+act(btn('Browse events',"go('browse')",true))+authorTable(ownPapers());
+ if(view==='authorResults'){
+ let a=ownPapers().filter(p=>p.released);
+ return heading('Author workspace','Decisions & feedback','Only decisions released by the chair are visible.')+
+ (a.length?a.map(p=>'<div class="card"><h2>'+esc(p.id)+' · '+esc(p.title)+'</h2><p>Decision: '+badge(p.decision)+'</p><p>'+esc(p.publicFeedback||'No feedback released.')+'</p>'+act(btn('View submission',"go('authorReceipt','"+p.id+"')"))+'</div>').join(''):'<p>No decisions have been released for your submissions.</p>');
+ }
+ if(view==='authorDraftList'){
+ let a=authorDrafts();
+ return heading('Author workspace','Drafts','Drafts are private to your account and are not sent to the chair.')+
+ (a.length?a.map(d=>'<div class="card"><h2>'+esc(d.title||'Untitled draft')+'</h2><p>'+esc(event(d.event).name)+'</p>'+act(btn('Continue draft',"resumeDraft('"+d.id+"')",true),btn('Delete draft',"deleteDraft('"+d.id+"')"))+'</div>').join(''):'<p>No saved drafts.</p>')+act(btn('Browse events',"go('browse')"));
+ }
+ return '';
+}
+function startAuthor(id='E1'){
+ if(!user||role!=='Author'||!event(id)?.open)return;
+ authorDraft={event:id,type:'',title:'',text:'',file:'',draftId:''};go('new');
+}
+function saveAuthor(){
+ if(!user||role!=='Author')return;captureAuthor();
+ db.drafts??=[];let d=authorDraft,existing=db.drafts.find(x=>x.id===d.draftId&&x.owner===user.email);
+ if(!existing){d.draftId='D'+(++db.draftNext);existing={id:d.draftId,owner:user.email};db.drafts.push(existing)}
+ Object.assign(existing,d,{id:d.draftId,owner:user.email});tell('Draft saved privately in this demo session. Find it under Drafts.');render(false);
+}
+function resumeDraft(id){
+ let d=authorDrafts().find(x=>x.id===id);if(!d)return;
+ authorDraft={event:d.event,type:d.type,title:d.title,text:d.text,file:d.file,draftId:d.id};go('new');
+}
+function deleteDraft(id){if(role!=='Author')return;db.drafts=(db.drafts||[]).filter(d=>d.id!==id||d.owner!==user.email);tell('Draft deleted.');render(false)}
+function authorReceipt(){
+ let p=paper(selected);if(role!=='Author'||!p||!isOwner(p))return '';
+ return heading('Author workspace','Submission details')+'<div class="notice"><b>Submission recorded</b><br>'+esc(p.id)+' · '+esc(p.title)+'</div>'+
+ '<div class="card"><p>Event: '+esc(event(p.event).name)+'</p><p>Type: '+esc(p.type)+'</p><p>Stage: '+esc(p.released?'Decision released':'In process')+'</p>'+
+ (p.released?'<p>Decision: '+esc(p.decision)+'</p><p>Feedback: '+esc(p.publicFeedback||'No feedback released.')+'</p>':'<p>Decision and review feedback are not yet released.</p>')+'</div>'+
+ act(btn('My submissions',"go('authorPapers')"));
+}
+function releaseDecision(){
+ let p=paper(selected);if(!isChair()||!p||p.event!==eventId||p.status!=='Decided')return;
+ p.publicFeedback=val('publicFeedback').trim();p.released=true;tell('Decision and author feedback released to the submitting author.');render(false);
+}
+function editSubmission(id){
+ let p=paper(id);if(role!=='Author'||!p||!isOwner(p)||p.status!=='Received'||!event(p.event).open)return;
+ authorDraft={event:p.event,type:p.type,title:p.title,text:p.text,file:p.file,editId:p.id};go('new');
+}
+function confirmWithdraw(id){let p=paper(id);if(role!=='Author'||!p||!isOwner(p)||p.status!=='Received'||!event(p.event).open)return;go('withdraw',id)}
+function withdrawView(){
+ let p=paper(selected);if(role!=='Author'||!p||!isOwner(p)||p.status!=='Received'||!event(p.event).open)return '';
+ return heading('Author workspace','Withdraw submission','This removes the submission from active review in this demo.')+
+ '<div class="card">'+esc(p.id)+' · '+esc(p.title)+'</div>'+act(btn('Confirm withdrawal',"withdrawSubmission()",true),btn('Cancel',"go('authorPapers')"));
+}
+function withdrawSubmission(){let p=paper(selected);if(role!=='Author'||!p||!isOwner(p)||p.status!=='Received'||!event(p.event).open)return;p.status='Withdrawn';go('authorPapers');tell('Submission withdrawn.');render(false)}
+function authorTable(a){
+ return a.length?table(['Submission','Event','Status','Actions'],a.map(p=>[
+ '<b>'+esc(p.id)+'</b><br>'+esc(p.title),esc(event(p.event).name),badge(p.released?'Decision released':'In process'),
+ act(btn('Details',"go('authorReceipt','"+p.id+"')"),...(p.status==='Received'&&event(p.event).open?[btn('Edit',"editSubmission('"+p.id+"')"),btn('Withdraw',"confirmWithdraw('"+p.id+"')")]:[]))
+ ])):'<p>No submissions yet. Browse events to start one.</p>';
+}
+function submitAuthor(){
+ if(role!=='Author'||!user)return;captureAuthor();let d=authorDraft,e=event(d.event);
+ if(!e?.open||!e.types.includes(d.type)||!d.title.trim()||(d.type==='Abstract'?!d.text.trim()&&!d.file:!d.file)||d.file&&!/\.(pdf|doc|docx)$/i.test(d.file)){
+ tell('Check the event, type, title and required text or file.',true);render(false);return}
+ let id;
+ if(d.editId){let p=paper(d.editId);if(!p||!isOwner(p)||p.status!=='Received'||p.event!==d.event){tell('This submission can no longer be edited.',true);render(false);return}
+ id=p.id;Object.assign(p,{type:d.type,title:d.title,text:d.text,file:d.file});}
+ else{id='P'+db.next++;db.papers.push({event:d.event,type:d.type,title:d.title,text:d.text,file:d.file,id,owner:user.email,reviewer:'',status:'Received',draft:'',review:'',decision:'',released:false});}
+ db.drafts=(db.drafts||[]).filter(x=>x.id!==d.draftId||x.owner!==user.email);authorDraft={};go('authorReceipt',id);
+}
+function authorForm(){
+ let d=authorDraft,e=event(d.event)||db.events[0];d.event=e.id;
+ return heading('Author workspace',d.editId?'Edit submission':'Submit to event','Check the event and submission type before sending your work.')+
+ (d.editId?'<p>Submission '+esc(d.editId)+'</p>':select('aevent','Academic event',db.events.map(x=>[x.id,x.name]),e.id,'authorEventChange()'))+
+ '<p class="muted">Deadline: '+esc(e.due)+' (MYT, UTC+08:00) · '+(e.open?'Open':'Closed')+'</p>'+
+ (e.open?select('atype','Submission type',[['','Choose a type'],...e.types.map(t=>[t,t])],d.type)+field('atitle','Title','text',d.title)+
+ '<label for="atext">Abstract text</label><textarea id="atext">'+esc(d.text)+'</textarea>'+field('afile','File (PDF, DOC or DOCX)','file','','accept=".pdf,.doc,.docx" onchange="fileChange()"')+
+ '<p class="muted"><small>Abstracts can be text; other types require a filename. '+(d.file?'Selected: '+esc(d.file):'Only filenames are simulated.')+'</small></p>'+
+ act(btn(d.editId?'Save changes':'Submit', 'submitAuthor()',true),...(!d.editId?[btn('Save draft','saveAuthor()')]:[]),btn('Cancel',"go('authorPapers')")):
+ '<div class="notice">This event is closed. Select another event.</div>');
+}
+function reviewPaper(){
+ let p=paper(selected);if(!isReviewer()||!p||p.event!==eventId||p.reviewer!==user.email)return '';
+ if(!event(eventId).reviewEnabled)return heading('Reviewer workspace','Review access disabled','Contact the chair for access.');
+ if(p.status==='Invited')return heading('Reviewer workspace','Paper invitation','Review due: '+event(eventId).reviewDue+' (MYT, UTC+08:00)')+
+ '<div class="card"><p>'+esc(p.id)+' · '+esc(p.title)+'</p><p>Check your availability and conflicts before accepting.</p></div>'+
+ act(btn('Accept assignment','respondAssignment(true)',true),btn('Decline assignment','respondAssignment(false)'),btn('Back',"go('reviewInvites')"));
+ if(['Reviewed','Decided'].includes(p.status))return heading('Reviewer workspace','Submitted review',p.id+' · '+p.title)+
+ '<div class="notice">Review received</div><div class="card"><p>'+esc(p.review)+'</p></div>'+act(btn('Completed reviews',"go('reviewHistory')"));
+ if(p.status!=='Assigned')return '';
+ return heading('Reviewer workspace','Review submission',p.id+' · '+p.title+' · Due '+event(eventId).reviewDue+' (MYT, UTC+08:00)')+
+ '<div class="card"><h2>Submission summary</h2><p>'+esc(p.text||'No abstract text')+'</p><small>File: '+esc(p.file||'Text entry')+' (sample metadata)</small></div>'+
+ '<h2>Assessment</h2><p>Choose a recommendation and explain it in your comments.</p>'+
+ select('recommend','Recommendation',[['','Choose a recommendation'],['Accept','Accept'],['Revise','Revise'],['Reject','Reject']],p.recommend||'')+
+ select('confidence','Confidence',[['','Choose confidence'],['Low','Low'],['Medium','Medium'],['High','High']],p.confidence||'')+
+ '<label for="comments">Review comments for the chair</label><p class="muted">Explain the strengths, weaknesses and your recommendation. The chair chooses what to release to the author.</p><textarea id="comments">'+esc(p.draft||'')+'</textarea>'+
+ '<label for="privateNote">Confidential note to chair (optional)</label><textarea id="privateNote">'+esc(p.privateNote||'')+'</textarea>'+
+ '<label><input class="check" id="simulateFailure" type="checkbox"> Simulate a connection failure (demo test only)</label>'+
+ act(btn('Save draft','saveReview(false)'),btn('Submit review','saveReview(true)',true))+
+ '<h2>Assignment concerns</h2><label><input class="check" id="conflict" type="checkbox"> I have a conflict of interest</label>'+
+ act(btn('Report conflict','reportConflict()'),btn('Decline assignment','declineAssignment()'),btn('Back',"go('reviewWork')"));
+}
+function reportConflict(){
+ let p=paper(selected);if(!isReviewer()||!p||p.event!==eventId||p.reviewer!==user.email||p.status!=='Assigned'||!event(eventId).reviewEnabled)return;
+ if(!get('conflict')?.checked){tell('Confirm the conflict checkbox first.',true);render(false);return}
+ p.conflicts=[...(p.conflicts||[]),user.email];p.status='Conflict reported';p.reviewer='';p.draft='';p.recommend='';go('reviewWork');tell('Conflict reported to the chair.');render(false);
+}
+function chairPaper(){
+ let p=paper(selected);if(!isChair()||!p||p.event!==eventId)return '';
+ let candidates=db.users.filter(u=>u.reviewer.includes(eventId)&&u.email!==p.owner&&!(p.conflicts||[]).includes(u.email));
+ return heading('Chair workspace',p.id+' · '+p.title,event(eventId).name)+
+ '<div class="card"><p>Type: '+esc(p.type)+'</p><p>Stage: '+badge(p.status)+'</p><p>Reviewer: '+esc(p.reviewer||'Unassigned')+'</p><p>Abstract: '+esc(p.text||'No text supplied')+'</p></div>'+
+ (['Reviewed','Decided'].includes(p.status)?'<h2>Review</h2><p style="white-space:pre-wrap">'+esc(p.review)+'</p>'+(p.privateNote?'<h3>Confidential note</h3><p>'+esc(p.privateNote)+'</p>':''):'')+
+ (p.status==='Reviewed'?select('decision','Decision',[['','Choose a decision'],['Accept','Accept'],['Revise','Revise'],['Reject','Reject']])+act(btn('Save decision','saveDecision()',true)):'')+
+ (p.status==='Decided'?'<h2>Author notification</h2><p>Decision: '+esc(p.decision)+' · '+(p.released?'Released':'Not released')+'</p>'+
+ '<label for="publicFeedback">Feedback for author (optional)</label><textarea id="publicFeedback">'+esc(p.publicFeedback||'')+'</textarea>'+
+ act(btn('Release decision','releaseDecision()',true)):'')+
+ (!['Reviewed','Decided','Withdrawn'].includes(p.status)?'<h2>Assign reviewer</h2>'+select('candidate','Eligible reviewer',[['','Choose a reviewer'],...candidates.map(u=>[u.email,u.name+' ('+u.email+')'+(u.expertise?' · '+u.expertise:'')+(u.availability?' · '+u.availability:'')])])+act(btn('Save assignment','assignReviewer()',true)):'')+
+ act(btn('Back to submissions',"go('papers')"));
+}
+// Keep navigation and data visibility scoped to the current role.
+function render(focus=false){
+ session.innerHTML=user?'<div class="inline"><span>'+esc(user.name)+' · '+esc(role)+'</span>'+btn('Sign out','signOut()')+'</div>':'';
+ if(!user){root.innerHTML=login();return}
+ let body='';
+ if(view==='home')body=home();
+ else if(view==='new'&&role==='Author')body=authorForm();
+ else if(view==='authorReceipt')body=authorReceipt();
+ else if(['authorPapers','authorResults','authorDraftList'].includes(view))body=authorSection();
+ else if(view==='browse'&&role==='Author')body=browseEvents();
+ else if(view==='eventDetail'&&role==='Author')body=eventDetail();
+ else if(view==='withdraw')body=withdrawView();
+ else if(['reviewInvites','reviewWork','reviewHistory'].includes(view))body=reviewSection();
+ else if(view==='reviewProfile')body=reviewProfile();
+ else if(view==='reviewers'&&isChair())body=reviewers();
+ else if(view==='papers'&&isChair())body=heading('Chair workspace','Submissions',event(eventId).name)+paperTable(scoped().filter(p=>p.status!=='Withdrawn'),'chair');
+ else if(view==='chairPaper')body=chairPaper();
+ else if(view==='settings')body=settings();
+ else if(view==='newEvent')body=newEvent();
+ else if(view==='invitations')body=heading(role+' workspace','Event invitations')+invitationList();
+ else if(view==='reviewPaper')body=reviewPaper();
+ else if(view==='reviewReceipt')body=reviewReceipt();
+ root.innerHTML='<div class="actions">'+(user.chairs.length?btn('Chair view',"changeRole(\'Chair\')",role==='Chair'):'')+
+ (user.reviewer.length?btn('Reviewer view',"changeRole(\'Reviewer\')",role==='Reviewer'):'')+
+ btn('Author view',"changeRole(\'Author\')",role==='Author')+btn('Reset demo','resetDemo()')+'</div><div class="layout" style="margin-top:16px">'+nav()+
+ '<section class="panel">'+(body||'<div class="notice error">This view is not available for this role.</div>')+'</section></div>';
+ if(focus)root.focus();
+}
+function researchNotes(){
+ return '<details class="research"><summary>Design references and demo limits</summary><p>Navigation was informed by the <a href="https://cmt3.research.microsoft.com/docs/help/reviewer/reviewing-guide.html" target="_blank" rel="noopener">CMT reviewing guide</a>, <a href="https://cmt3.research.microsoft.com/docs/help/author/author-submission-form.html" target="_blank" rel="noopener">author submission guide</a> and <a href="https://cmt3.research.microsoft.com/docs/help/author/author-feedback.html" target="_blank" rel="noopener">author feedback guide</a>. The <a href="https://docs.openreview.net/reference/console-configuration/author-console" target="_blank" rel="noopener">OpenReview author console</a> also groups a user’s submissions and decisions. These are design references; local policy needs confirmation.</p><p>Demo only: data is held in this browser session. File names are simulated, emails are not sent and access checks are not a production security boundary.</p></details>';
+}
+
+function resetDemo(){db=seed();user=null;role='';eventId='E1';authorDraft={};reviewDraft={};go('login')}
+document.getElementById('references').innerHTML=researchNotes();
+render();
+</script></body></html>
